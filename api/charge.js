@@ -25,7 +25,7 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const amount = Number(body.amount);
-  if (!(amount >= 5 && amount <= 10000)) {
+  if (!(amount >= 10 && amount <= 10000)) {
     return res.status(400).json({ error: 'Valor inválido' });
   }
 
