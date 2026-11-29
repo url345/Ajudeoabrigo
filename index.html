@@ -243,6 +243,10 @@ section.apoie{padding:14px}
 <div class="vm-don">Doando <b id="vmDon">R$ 0,00</b></div>
 <label class="vm-lb" for="vmNome">Nome completo</label>
 <input class="vm-f" id="vmNome" type="text" placeholder="Seu nome completo" autocomplete="name">
+<label class="vm-lb" for="vmCpf">CPF (exigido pelo Pix)</label>
+<input class="vm-f" id="vmCpf" type="text" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off" maxlength="14">
+<label class="vm-lb" for="vmEmail">E-mail</label>
+<input class="vm-f" id="vmEmail" type="email" inputmode="email" placeholder="seu@email.com" autocomplete="email">
 <label class="vm-ck"><input type="checkbox" id="vmAnon">Quero doar anonimamente</label>
 <label class="vm-lb" for="vmTel">Celular / WhatsApp (opcional)</label>
 <input class="vm-f" id="vmTel" type="tel" inputmode="tel" placeholder="(00) 00000-0000" autocomplete="tel" maxlength="15">
@@ -375,11 +379,14 @@ passo(2);
 });
 document.getElementById('vmBack').addEventListener('click',function(){passo(1)});
 
-anon.addEventListener('change',function(){
-nome.disabled=anon.checked;
-if(anon.checked){nome.value=''}
-err2.textContent='';
-});
+anon.addEventListener('change',function(){err2.textContent=''});
+var cpf=document.getElementById('vmCpf'),email=document.getElementById('vmEmail');
+cpf.addEventListener('input',function(){var dg=cpf.value.replace(/\D/g,'').slice(0,11),s=dg;
+if(dg.length>9)s=dg.slice(0,3)+'.'+dg.slice(3,6)+'.'+dg.slice(6,9)+'-'+dg.slice(9);
+else if(dg.length>6)s=dg.slice(0,3)+'.'+dg.slice(3,6)+'.'+dg.slice(6);
+else if(dg.length>3)s=dg.slice(0,3)+'.'+dg.slice(3);
+cpf.value=s});
+function cpfOk(c){if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(var t=9;t<11;t++){var s=0;for(var i=0;i<t;i++)s+=+c[i]*(t+1-i);var d=(s*10)%11%10;if(d!==+c[t])return false}return true}
 
 tel.addEventListener('input',function(){
 var dg=tel.value.replace(/\D/g,'').slice(0,11),s='';
@@ -395,7 +402,11 @@ don.textContent=brl(window.valorDoacao+(boost.checked?BOOST:0));
 
 document.getElementById('vmGo2').addEventListener('click',function(){
 var nm=nome.value.trim().replace(/\s+/g,' ');
-if(!anon.checked&&nm.split(' ').length<2){err2.textContent='Informe seu nome completo.';return}
+if(nm.split(' ').length<2){err2.textContent='Informe seu nome completo.';return}
+var cp=cpf.value.replace(/\D/g,'');
+if(!cpfOk(cp)){err2.textContent='CPF inválido. Confira os números.';return}
+var em=email.value.trim();
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){err2.textContent='Informe um e-mail válido.';return}
 var td=tel.value.replace(/\D/g,'');
 if(td&&td.length<10){err2.textContent='Celular incompleto. Confira o DDD e o número.';return}
 var total=window.valorDoacao+(boost.checked?BOOST:0);
@@ -405,7 +416,7 @@ var s=document.getElementById('vmMsg3'),box=document.getElementById('pixBox');
 box.textContent='';
 s.textContent='Gerando seu Pix...';
 passo(3);
-fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:total})})
+fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:total,customer:{name:nm,email:em,phone:td,document:cp}})})
 .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error('http');e.code=r.status;e.body=j;throw e}return j})})
 .then(function(j){mostrarPix(j,total)})
 .catch(function(e){console.log('Erro Pix',e,e&&e.body);s.textContent='Não foi possível gerar o Pix agora. Tente novamente em instantes. (código: '+(e&&e.code?e.code:'rede')+')'});
