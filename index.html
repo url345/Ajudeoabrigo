@@ -371,7 +371,7 @@ a.addEventListener('click',function(e){e.preventDefault();abrir()});
 
 document.getElementById('vmGo').addEventListener('click',function(){
 var n=parseFloat(inp.value.replace(/\./g,'').replace(',','.'));
-if(!(n>=1)){err.textContent='Informe um valor de pelo menos R$ 1,00.';return}
+if(!(n>=5)){err.textContent='O valor mínimo da doação é R$ 5,00.';return}
 window.valorDoacao=n;
 don.textContent=brl(n+(boost.checked?BOOST:0));
 err2.textContent='';
