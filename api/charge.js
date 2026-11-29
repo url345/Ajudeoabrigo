@@ -43,13 +43,14 @@ export default async function handler(req, res) {
   // A FlevoPag exige o objeto "customer" (nome + CPF)
   const c = body.customer || {};
   const doc = String(c.document || '').replace(/\D/g, '');
-  if (!c.name || doc.length !== 11) {
+  const phone = String(c.phone || '').replace(/\D/g, '');
+  if (!c.name || doc.length !== 11 || phone.length < 10) {
     return res.status(400).json({ error: 'Dados do doador incompletos' });
   }
   payload.customer = {
     name: c.name,
     email: c.email || '',
-    phone: String(c.phone || '').replace(/\D/g, ''),
+    phone,
     document: doc,
   };
 
