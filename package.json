@@ -1,6 +1,5 @@
 {
-  "name": "ajude-o-abrigo-api",
+  "name": "ajudeoabrigo",
   "version": "1.0.0",
-  "private": true,
-  "type": "module"
+  "private": true
 }
