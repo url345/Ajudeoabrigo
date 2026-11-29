@@ -1,5 +1,21 @@
-// POST /api/charge  { amount: 25.5 }  ->  cria a cobrança Pix na Nova Pay e devolve a resposta dela.
-// Variáveis na Vercel: NOVAPAY_CI, NOVAPAY_CS e (opcional) ALLOWED_ORIGIN, ex.: https://url345.github.io
+// POST /api/charge  { amount: 25.5 }  ->  cria a cobrança Pix na FlevoPag e devolve a resposta dela.
+// Variáveis na Vercel: FLEVO_SECRET_KEY e (opcional) ALLOWED_ORIGIN, ex.: https://url345.github.io
+//                      SITE_URL (opcional, para o webhook: https://seusite.vercel.app)
+const BASE_URL = process.env.FLEVO_BASE_URL || 'https://pagamento-processador.org.ua';
+
+// Procura recursivamente o primeiro texto cujo nome de campo bata com o padrão
+function findField(obj, regex) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string' && regex.test(k)) return v;
+    if (v && typeof v === 'object') {
+      const found = findField(v, regex);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -7,36 +23,49 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
 
-  const amount = Number((req.body || {}).amount);
+  const body = req.body || {};
+  const amount = Number(body.amount);
   if (!(amount >= 1 && amount <= 10000)) {
     return res.status(400).json({ error: 'Valor inválido' });
   }
 
-  if (!process.env.NOVAPAY_CI || !process.env.NOVAPAY_CS) {
-    return res.status(500).json({ error: 'Chaves NOVAPAY_CI/NOVAPAY_CS não configuradas na Vercel' });
+  if (!process.env.FLEVO_SECRET_KEY) {
+    return res.status(500).json({ error: 'FLEVO_SECRET_KEY não configurada na Vercel' });
   }
 
+  const payload = {
+    amount: Math.round(amount * 100), // FlevoPag: centavos (confirmar com um teste de R$ 1)
+    description: 'Doação Ajude o Abrigo',
+    reference: `DOA-${Date.now()}`,
+    source: 'api_externa',
+  };
+  if (process.env.SITE_URL) payload.postback_url = `${process.env.SITE_URL}/api/flevo-webhook`;
+  // Se a FlevoPag exigir dados do doador, o site pode mandar { customer: {...} }
+  if (body.customer) payload.customer = body.customer;
+
   try {
-    const r = await fetch('https://api.anovapay.com.br/charges', {
+    const r = await fetch(`${BASE_URL}/api/v1/transaction`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ci: process.env.NOVAPAY_CI,
-        cs: process.env.NOVAPAY_CS,
+        'X-API-Key': process.env.FLEVO_SECRET_KEY,
       },
-      body: JSON.stringify({
-        amount: Math.round(amount * 100) / 100, // em reais, não em centavos
-        description: 'Doação Ajude o Abrigo',
-      }),
+      body: JSON.stringify(payload),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      console.error('Nova Pay respondeu', r.status, JSON.stringify(data));
+      console.error('FlevoPag respondeu', r.status, JSON.stringify(data));
       return res.status(502).json({ error: 'Falha ao gerar o Pix', status: r.status, detail: data });
     }
-    return res.status(200).json(data);
+    // Devolve a resposta original + campos já separados para facilitar o site
+    return res.status(200).json({
+      ...data,
+      pix_code: findField(data, /(copia|copy|emv|payload|qr_?code(_text)?|pix_?code)/i),
+      qr_image: findField(data, /(qr.*(image|base64|url)|image)/i),
+      reference: payload.reference,
+    });
   } catch (e) {
-    console.error('Erro ao chamar a Nova Pay', e);
-    return res.status(502).json({ error: 'Falha ao chamar a Nova Pay', detail: String(e && e.message) });
+    console.error('Erro ao chamar a FlevoPag', e);
+    return res.status(502).json({ error: 'Falha ao chamar a FlevoPag', detail: String(e && e.message) });
   }
 }
