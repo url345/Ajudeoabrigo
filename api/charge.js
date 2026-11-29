@@ -35,7 +35,7 @@ export default async function handler(req, res) {
 
   const payload = {
     amount: Math.round(amount * 100), // FlevoPag: centavos (confirmar com um teste de R$ 1)
-    description: 'Doação Ajude o Abrigo',
+    description: 'Doacao Ajude o Abrigo', // sem acento, para evitar recusa do adquirente
     reference: `DOA-${Date.now()}`,
     source: 'api_externa',
   };
@@ -65,7 +65,15 @@ export default async function handler(req, res) {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      console.error('FlevoPag respondeu', r.status, JSON.stringify(data));
+      const cu = payload.customer || {};
+      console.error('FlevoPag respondeu', r.status, JSON.stringify(data), JSON.stringify({
+        amount: payload.amount,
+        nome_palavras: String(cu.name || '').trim().split(/\s+/).length,
+        cpf_digitos: String(cu.document || '').length,
+        cpf_final: String(cu.document || '').slice(-2),
+        tel_digitos: String(cu.phone || '').length,
+        email_dominio: String(cu.email || '').split('@')[1] || null,
+      }));
       return res.status(502).json({ error: 'Falha ao gerar o Pix', status: r.status, detail: data });
     }
     // Devolve a resposta original + campos já separados para facilitar o site
