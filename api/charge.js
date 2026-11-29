@@ -40,8 +40,18 @@ export default async function handler(req, res) {
     source: 'api_externa',
   };
   if (process.env.SITE_URL) payload.postback_url = `${process.env.SITE_URL}/api/flevo-webhook`;
-  // Se a FlevoPag exigir dados do doador, o site pode mandar { customer: {...} }
-  if (body.customer) payload.customer = body.customer;
+  // A FlevoPag exige o objeto "customer" (nome + CPF)
+  const c = body.customer || {};
+  const doc = String(c.document || '').replace(/\D/g, '');
+  if (!c.name || doc.length !== 11) {
+    return res.status(400).json({ error: 'Dados do doador incompletos' });
+  }
+  payload.customer = {
+    name: c.name,
+    email: c.email || '',
+    phone: String(c.phone || '').replace(/\D/g, ''),
+    document: doc,
+  };
 
   try {
     const r = await fetch(`${BASE_URL}/api/v1/transaction`, {
