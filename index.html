@@ -309,7 +309,7 @@ bindShare('shareBtn','shareTxt');bindShare('shareBtn2','shareTxt2');
 
 // Modal de doação
 (function(){
-var VALORES=[5,10,20,50,100,150,200,500,1000],POPULAR=50,BOOST=8.90;
+var VALORES=[10,20,30,50,100,150,200,500,1000],POPULAR=50,BOOST=8.90;
 var API_URL='https://ajudeoabrigo.vercel.app/api/charge'; // endereço do seu projeto na Vercel
 var ov=document.getElementById('vmOv'),sh=document.getElementById('vmSheet'),grid=document.getElementById('vmGrid'),
 inp=document.getElementById('vmInp'),err=document.getElementById('vmErr'),
@@ -371,7 +371,7 @@ a.addEventListener('click',function(e){e.preventDefault();abrir()});
 
 document.getElementById('vmGo').addEventListener('click',function(){
 var n=parseFloat(inp.value.replace(/\./g,'').replace(',','.'));
-if(!(n>=5)){err.textContent='O valor mínimo da doação é R$ 5,00.';return}
+if(!(n>=10)){err.textContent='O valor mínimo da doação é R$ 10,00.';return}
 window.valorDoacao=n;
 don.textContent=brl(n+(boost.checked?BOOST:0));
 err2.textContent='';
